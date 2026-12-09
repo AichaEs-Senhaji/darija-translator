@@ -1,0 +1,12 @@
+backend/target/
+backend/.mvn/
+backend/*.log
+.idea/
+.vscode/
+*.iml
+node_modules/
+.expo/
+__pycache__/
+.venv/
+venv/
+.env

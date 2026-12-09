@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Darija Translator</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <h1>Darija Translator</h1>
+      <p class="subtitle">Texte source → Darija</p>
+    </header>
+
+    <form id="translate-form" class="form">
+      <div class="field-row">
+        <label for="source-lang">Langue source</label>
+        <select id="source-lang">
+          <option value="English" selected>English</option>
+          <option value="French">French</option>
+          <option value="Auto">Auto</option>
+        </select>
+      </div>
+
+      <label for="source-text">Texte à traduire</label>
+      <textarea
+        id="source-text"
+        rows="4"
+        placeholder="Sélectionnez du texte sur la page via clic droit, dictez ou saisissez-le ici..."
+        required
+      ></textarea>
+
+      <div class="form-actions">
+        <button type="button" id="record-btn" class="secondary-btn">Enregistrer audio</button>
+        <button type="submit" id="translate-btn" class="primary-btn">Traduire en Darija</button>
+      </div>
+    </form>
+
+    <section class="result-card" aria-live="polite">
+      <div class="result-header">
+        <span>Traduction en Darija</span>
+        <div class="result-actions">
+          <button type="button" id="speak-btn" class="secondary-btn" disabled>Écouter</button>
+          <button type="button" id="stop-audio-btn" class="secondary-btn" disabled>Stop</button>
+          <button type="button" id="copy-btn" class="secondary-btn" disabled>Copier</button>
+        </div>
+      </div>
+      <div id="status-msg" class="status-msg"></div>
+      <p id="translated-text" class="translated-text" dir="auto"></p>
+    </section>
+
+    <details class="config-box">
+      <summary>Configuration API</summary>
+      <label for="api-url">URL de l'endpoint</label>
+      <input id="api-url" type="text" value="http://localhost:8080/api/translator/translate" />
+
+      <label for="api-user">Utilisateur (Basic Auth)</label>
+      <input id="api-user" type="text" value="admin" />
+
+      <label for="api-pass">Mot de passe (Basic Auth)</label>
+      <input id="api-pass" type="password" value="darija123" />
+
+      <button type="button" id="save-config-btn" class="secondary-btn full-width">
+        Enregistrer la config
+      </button>
+    </details>
+  </main>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>
