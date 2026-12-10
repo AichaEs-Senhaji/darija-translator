@@ -42,6 +42,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const recognitionRef = useRef(null);
   const canDictate = isWebSpeechRecognitionSupported();
@@ -54,7 +55,7 @@ export default function App() {
   }, []);
 
   async function translateValue(rawText, lang, autoRead = false) {
-    const cleanText = rawText.trim();
+    const cleanText = (rawText || '').trim();
     if (!cleanText) {
       setError('Veuillez saisir un texte à traduire.');
       return;
@@ -64,6 +65,7 @@ export default function App() {
     setLoading(true);
     setError('');
     setTranslatedText('');
+    setCopied(false);
 
     try {
       const response = await fetch(TRANSLATE_URL, {
@@ -84,12 +86,19 @@ export default function App() {
         throw new Error(`HTTP ${response.status} : ${bodyText}`);
       }
 
-      const data = JSON.parse(bodyText);
-      const result = data.translatedText ?? bodyText;
-      setTranslatedText(result);
+      let result = bodyText;
+      try {
+        const data = JSON.parse(bodyText);
+        result = data.translatedText ?? bodyText;
+      } catch {
+        result = bodyText;
+      }
 
-      if (autoRead && result) {
-        speakText(result, 'ar-MA');
+      const finalResult = String(result);
+      setTranslatedText(finalResult);
+
+      if (autoRead && finalResult.trim()) {
+        speakText(finalResult, 'ar-MA');
       }
     } catch (err) {
       setError(
@@ -122,8 +131,24 @@ export default function App() {
       (msg) => {
         setListening(false);
         setError(msg);
+      },
+      () => {
+        setListening(false);
       }
     );
+  }
+
+  async function handleCopy() {
+    if (!translatedText.trim()) return;
+    if (
+      Platform.OS === 'web' &&
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard?.writeText
+    ) {
+      await navigator.clipboard.writeText(translatedText.trim());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    }
   }
 
   return (
@@ -137,11 +162,13 @@ export default function App() {
       error={error}
       loading={loading}
       listening={listening}
+      copied={copied}
       canDictate={canDictate}
       onToggleDictate={handleToggleDictate}
       onTranslate={() => translateValue(text, sourceLang, false)}
       onSpeak={() => speakText(translatedText, 'ar-MA')}
       onStopSpeech={stopSpeaking}
+      onCopy={handleCopy}
     />
   );
 }

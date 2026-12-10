@@ -22,96 +22,149 @@ export default function TranslatorScreen({
   error,
   loading,
   listening,
+  copied,
   canDictate,
   onToggleDictate,
   onTranslate,
   onSpeak,
   onStopSpeech,
+  onCopy,
 }) {
   return (
     <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.container}
-          keyboardShouldPersistTaps="handled"
+      <View style={styles.phoneShell}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <Text style={styles.title}>Traducteur Darija</Text>
-          <Text style={styles.subtitle}>Cible : {targetUrl}</Text>
-
-          <Text style={styles.label}>Langue source</Text>
-          <View style={styles.row}>
-            {['English', 'French'].map((lang) => {
-              const selected = sourceLang === lang;
-              return (
-                <Pressable
-                  key={lang}
-                  style={[styles.chip, selected && styles.chipSelected]}
-                  onPress={() => onSelectLang(lang)}
-                >
-                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                    {lang}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.brandTitle}>Darija AI</Text>
+              <Text style={styles.brandSub}>{targetUrl}</Text>
+            </View>
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>Mobile</Text>
+            </View>
           </View>
 
-          <Text style={styles.label}>Texte à traduire</Text>
-          <TextInput
-            style={styles.input}
-            value={text}
-            onChangeText={onChangeText}
-            placeholder="Entrez ou dictez votre texte..."
-            multiline
-          />
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.heroBox}>
+              <Text style={styles.heroTitle}>Traducteur vers la Darija</Text>
+              <Text style={styles.heroHint}>
+                Choisissez English ou French, puis saisissez ou dictez votre phrase.
+              </Text>
+            </View>
 
-          <View style={styles.row}>
-            {canDictate ? (
-              <Pressable
-                style={[styles.chip, listening && styles.chipActiveVoice]}
-                onPress={onToggleDictate}
-              >
-                <Text style={[styles.chipText, listening && styles.chipTextSelected]}>
-                  {listening ? 'Arrêter micro' : 'Dicter (Voix)'}
-                </Text>
-              </Pressable>
+            {text.trim() ? (
+              <View style={styles.sourceBubble}>
+                <Text style={styles.sourceLangTag}>{sourceLang}</Text>
+                <Text style={styles.sourceText}>{text}</Text>
+              </View>
             ) : null}
 
-            <Pressable style={styles.button} onPress={onTranslate} disabled={loading}>
-              {loading ? (
-                <ActivityIndicator color="#ffffff" />
-              ) : (
-                <Text style={styles.buttonText}>Traduire en Darija</Text>
-              )}
-            </Pressable>
-          </View>
+            {error ? (
+              <View style={styles.errorCard}>
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
 
-          {error ? (
-            <View style={[styles.card, styles.errorCard]}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
+            {translatedText ? (
+              <View style={styles.resultCard}>
+                <View style={styles.resultTopRow}>
+                  <Text style={styles.resultLabel}>Darija</Text>
+                  <View style={styles.controlsRow}>
+                    <Pressable
+                      style={[styles.controlPill, styles.controlPillPrimary]}
+                      onPress={onSpeak}
+                    >
+                      <Text style={[styles.controlPillText, styles.controlPillTextPrimary]}>
+                        Écouter
+                      </Text>
+                    </Pressable>
+                    <Pressable style={styles.controlPill} onPress={onStopSpeech}>
+                      <Text style={styles.controlPillText}>Stop</Text>
+                    </Pressable>
+                    {Platform.OS === 'web' ? (
+                      <Pressable style={styles.controlPill} onPress={onCopy}>
+                        <Text style={styles.controlPillText}>
+                          {copied ? 'Copié' : 'Copier'}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
 
-          {translatedText ? (
-            <View style={styles.card}>
-              <Text style={styles.cardLabel}>Traduction en Darija</Text>
-              <Text style={styles.resultText}>{translatedText}</Text>
+                <Text style={styles.darijaText}>{translatedText}</Text>
+              </View>
+            ) : null}
+          </ScrollView>
 
-              <View style={styles.row}>
-                <Pressable style={styles.button} onPress={onSpeak}>
-                  <Text style={styles.buttonText}>Écouter</Text>
-                </Pressable>
-                <Pressable style={styles.chip} onPress={onStopSpeech}>
-                  <Text style={styles.chipText}>Stop</Text>
-                </Pressable>
+          <View style={styles.composerOuter}>
+            <View style={styles.composerCard}>
+              <TextInput
+                style={styles.composerInput}
+                value={text}
+                onChangeText={onChangeText}
+                placeholder="Demander une traduction en Darija..."
+                placeholderTextColor="#71717a"
+                multiline
+                editable={!loading}
+              />
+
+              <View style={styles.composerBottomBar}>
+                <View style={styles.langPills}>
+                  {['English', 'French'].map((lang) => {
+                    const active = sourceLang === lang;
+                    return (
+                      <Pressable
+                        key={lang}
+                        style={[styles.langPill, active && styles.langPillActive]}
+                        onPress={() => onSelectLang(lang)}
+                      >
+                        <Text
+                          style={[styles.langPillText, active && styles.langPillTextActive]}
+                        >
+                          {lang}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.rightActions}>
+                  {canDictate ? (
+                    <Pressable
+                      style={[styles.micBtn, listening && styles.micBtnActive]}
+                      onPress={onToggleDictate}
+                      disabled={loading}
+                    >
+                      <Text style={styles.micBtnText}>
+                        {listening ? 'Stop' : 'Micro'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+
+                  <Pressable
+                    style={styles.sendBtn}
+                    onPress={onTranslate}
+                    disabled={loading}
+                  >
+                    {loading ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <Text style={styles.sendBtnText}>Traduire</Text>
+                    )}
+                  </Pressable>
+                </View>
               </View>
             </View>
-          ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }

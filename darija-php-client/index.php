@@ -1,4 +1,16 @@
 <?php
+session_start();
+
+if (!isset($_SESSION['darija_history'])) {
+    $_SESSION['darija_history'] = [];
+}
+
+if (isset($_GET['new']) && $_GET['new'] === '1') {
+    $_SESSION['darija_history'] = [];
+    header('Location: index.php');
+    exit;
+}
+
 $url = 'http://localhost:8080/api/translator/translate';
 $username = 'admin';
 $password = 'darija123';
@@ -38,10 +50,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $data = json_decode($response, true);
         $result = $data['translatedText'] ?? $response;
+        $_SESSION['darija_history'][] = [
+            'sourceLang' => $sourceLang,
+            'original' => trim($text),
+            'translated' => $result,
+        ];
     }
 
     curl_close($ch);
 }
+
+$history = $_SESSION['darija_history'];
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -50,65 +69,403 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Traducteur Darija - PHP (Audio & Voix)</title>
   <style>
-    * { box-sizing: border-box; }
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 620px; margin: 40px auto; padding: 0 16px; background: #f8fafc; color: #0f172a; }
-    h1 { font-size: 1.4rem; margin-bottom: 16px; }
-    label { display: block; font-size: 0.9rem; font-weight: 600; margin-top: 12px; }
-    textarea, select, button { width: 100%; margin-top: 6px; padding: 10px 12px; font-size: 0.95rem; border-radius: 8px; border: 1px solid #cbd5e1; }
-    textarea, select { background: #ffffff; }
-    .btn-row { display: flex; gap: 10px; margin-top: 12px; }
-    button { cursor: pointer; border: none; font-weight: 600; }
-    .btn-primary { background: #1d4ed8; color: #ffffff; flex: 1; }
-    .btn-primary:hover { background: #1e40af; }
-    .btn-secondary { background: #e2e8f0; color: #0f172a; flex: 1; }
-    .btn-secondary:hover { background: #cbd5e1; }
-    .btn-secondary.recording { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
-    .btn-small { width: auto; padding: 6px 12px; font-size: 0.85rem; margin-top: 0; }
-    .box { margin-top: 20px; padding: 16px; border-radius: 10px; background: #ffffff; border: 1px solid #e2e8f0; }
-    .box-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .audio-controls { display: flex; gap: 6px; }
-    .error { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-    .darija { font-size: 1.45rem; font-weight: 600; margin-top: 12px; line-height: 1.6; }
-    .status { font-size: 0.85rem; color: #475569; margin-top: 8px; min-height: 20px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #000000;
+      color: #ececec;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Barre latérale gauche */
+    .sidebar {
+      width: 260px;
+      background-color: #0d0d0d;
+      border-right: 1px solid #1f1f1f;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 12px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .new-chat {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background-color: #1c1c1c;
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: background-color 0.15s ease;
+    }
+    .new-chat:hover { background-color: #292929; }
+
+    .history {
+      margin-top: 22px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .history-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #8e8e8e;
+      padding: 0 10px 8px;
+    }
+    .history-item {
+      padding: 9px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      color: #d4d4d4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .history-item:hover { background-color: #181818; }
+
+    .sidebar-footer {
+      border-top: 1px solid #1f1f1f;
+      padding-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background-color: #10a37f;
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .footer-name { font-size: 0.84rem; font-weight: 600; color: #ececec; }
+    .footer-sub { font-size: 0.74rem; color: #8e8e8e; }
+
+    /* Zone principale */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background-color: #000000;
+      min-width: 0;
+    }
+    .topbar {
+      padding: 14px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      color: #9ca3af;
+    }
+    .pill-badge {
+      background-color: #162238;
+      color: #60a5fa;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 20px 36px;
+    }
+    .hero {
+      margin: auto;
+      text-align: center;
+      max-width: 680px;
+    }
+    .hero h1 {
+      font-size: 1.85rem;
+      font-weight: 600;
+      color: #ffffff;
+      margin-bottom: 10px;
+    }
+    .hero p {
+      font-size: 0.94rem;
+      color: #8e8e8e;
+    }
+
+    .thread {
+      width: 100%;
+      max-width: 740px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .user-bubble {
+      align-self: flex-end;
+      background-color: #262626;
+      color: #ffffff;
+      padding: 12px 18px;
+      border-radius: 20px;
+      max-width: 78%;
+      line-height: 1.5;
+    }
+    .user-lang {
+      display: block;
+      font-size: 0.72rem;
+      color: #9ca3af;
+      margin-bottom: 3px;
+    }
+    .bot-card {
+      background-color: #141414;
+      border: 1px solid #262626;
+      border-radius: 18px;
+      padding: 16px 20px;
+      width: 100%;
+    }
+    .darija {
+      font-size: 1.45rem;
+      font-weight: 600;
+      color: #ffffff;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+    .box-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .audio-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-small {
+      background-color: #212121;
+      color: #e5e7eb;
+      border: 1px solid #323232;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    .btn-small:hover { background-color: #2f2f2f; }
+    .error {
+      width: 100%;
+      max-width: 740px;
+      background-color: #2b1114;
+      color: #fca5a5;
+      border: 1px solid #7f1d1d;
+      padding: 14px 18px;
+      border-radius: 14px;
+      margin-bottom: 16px;
+      font-size: 0.92rem;
+    }
+
+    /* Barre de saisie flottante */
+    .composer-wrap {
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 20px 22px;
+    }
+    .composer {
+      background-color: #212121;
+      border: 1px solid #303030;
+      border-radius: 28px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+    select {
+      background-color: #2d2d2d;
+      color: #f3f4f6;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+    .composer-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-size: 0.98rem;
+      padding: 8px 6px;
+      outline: none;
+      min-width: 0;
+    }
+    .composer-input::placeholder { color: #8e8e8e; }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn-secondary {
+      background-color: transparent;
+      color: #d4d4d4;
+    }
+    .btn-secondary:hover { background-color: #2f2f2f; color: #ffffff; }
+    .btn-secondary.recording {
+      background-color: #dc2626;
+      color: #ffffff;
+    }
+    .btn-primary {
+      background-color: #2563eb;
+      color: #ffffff;
+    }
+    .btn-primary:hover { background-color: #1d4ed8; }
+
+    .status {
+      font-size: 0.82rem;
+      color: #9ca3af;
+      margin-top: 8px;
+      text-align: center;
+      min-height: 18px;
+    }
+
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+    }
   </style>
 </head>
 <body>
-  <h1>Traducteur vers la Darija (PHP)</h1>
-
-  <form id="translateForm" method="POST">
-    <input type="hidden" id="autoRead" name="autoRead" value="0" />
-
-    <label for="sourceLang">Langue source :</label>
-    <select id="sourceLang" name="sourceLang">
-      <option value="English" <?= $sourceLang === 'English' ? 'selected' : '' ?>>English</option>
-      <option value="French" <?= $sourceLang === 'French' ? 'selected' : '' ?>>French</option>
-    </select>
-
-    <label for="text">Texte à traduire :</label>
-    <textarea id="text" name="text" rows="3" required><?= htmlspecialchars($text, ENT_QUOTES, 'UTF-8') ?></textarea>
-
-    <div class="btn-row">
-      <button type="button" id="dictateBtn" class="btn-secondary">Dicter (Voice-to-Voice)</button>
-      <button type="submit" id="submitBtn" class="btn-primary">Traduire</button>
+  <aside class="sidebar">
+    <div class="brand">
+      <span>Darija AI</span>
     </div>
-    <div id="voiceStatus" class="status"></div>
-  </form>
+    <a href="?new=1" class="new-chat">✎ Nouveau chat</a>
 
-  <?php if ($error): ?>
-    <div class="box error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
-  <?php elseif ($result !== null): ?>
-    <div class="box">
-      <div class="box-header">
-        <strong>Résultat en Darija :</strong>
-        <div class="audio-controls">
-          <button type="button" id="speakBtn" class="btn-secondary btn-small">Écouter</button>
-          <button type="button" id="stopBtn" class="btn-secondary btn-small">Stop</button>
-          <button type="button" id="copyBtn" class="btn-secondary btn-small">Copier</button>
-        </div>
+    <div class="history">
+      <div class="history-label">Récents</div>
+      <?php if (empty($history)): ?>
+        <div class="history-item" style="color:#6b7280;">Aucune traduction</div>
+      <?php else: ?>
+        <?php foreach (array_reverse($history) as $entry): ?>
+          <div class="history-item" title="<?= htmlspecialchars($entry['original'], ENT_QUOTES, 'UTF-8') ?>">
+            <?= htmlspecialchars($entry['original'], ENT_QUOTES, 'UTF-8') ?>
+          </div>
+        <?php endforeach; ?>
+      <?php endif; ?>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="avatar">AE</div>
+      <div>
+        <div class="footer-name">AICHA ESSENHAJI</div>
+        <div class="footer-sub">PHP Client • :8000</div>
       </div>
-      <div id="darijaResult" class="darija" dir="auto"><?= htmlspecialchars($result, ENT_QUOTES, 'UTF-8') ?></div>
     </div>
-  <?php endif; ?>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <span>Traducteur vers la Darija (PHP)</span>
+      <span class="pill-badge">API :8080</span>
+    </div>
+
+    <div class="content" id="contentArea">
+      <?php if ($error): ?>
+        <div class="error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
+      <?php endif; ?>
+
+      <?php if (empty($history)): ?>
+        <div class="hero">
+          <h1>Qu’avez-vous en tête aujourd’hui ?</h1>
+          <p>Saisissez ou dictez une phrase en anglais ou en français pour obtenir sa traduction en Darija.</p>
+        </div>
+      <?php else: ?>
+        <div class="thread">
+          <?php foreach ($history as $index => $entry): ?>
+            <div class="user-bubble">
+              <span class="user-lang"><?= htmlspecialchars($entry['sourceLang'], ENT_QUOTES, 'UTF-8') ?></span>
+              <?= htmlspecialchars($entry['original'], ENT_QUOTES, 'UTF-8') ?>
+            </div>
+
+            <div class="bot-card">
+              <div id="darijaResult-<?= $index ?>" class="darija" dir="auto">
+                <?= htmlspecialchars($entry['translated'], ENT_QUOTES, 'UTF-8') ?>
+              </div>
+              <div class="box-header">
+                <div class="audio-controls">
+                  <button type="button" class="btn-small speak-btn" data-target="darijaResult-<?= $index ?>">Écouter</button>
+                  <button type="button" class="btn-small stop-btn">Stop</button>
+                  <button type="button" class="btn-small copy-btn" data-target="darijaResult-<?= $index ?>">Copier</button>
+                </div>
+              </div>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+    </div>
+
+    <div class="composer-wrap">
+      <form id="translateForm" method="POST" class="composer">
+        <input type="hidden" id="autoRead" name="autoRead" value="0" />
+
+        <select id="sourceLang" name="sourceLang" title="Langue source">
+          <option value="English" <?= $sourceLang === 'English' ? 'selected' : '' ?>>English</option>
+          <option value="French" <?= $sourceLang === 'French' ? 'selected' : '' ?>>French</option>
+        </select>
+
+        <input
+          type="text"
+          id="text"
+          name="text"
+          class="composer-input"
+          value="<?= htmlspecialchars($text, ENT_QUOTES, 'UTF-8') ?>"
+          placeholder="Texte à traduire en Darija..."
+          autocomplete="off"
+          required
+        />
+
+        <button type="button" id="dictateBtn" class="icon-btn btn-secondary" title="Dicter (Voice-to-Voice)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="23"/>
+            <line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+        </button>
+
+        <button type="submit" id="submitBtn" class="icon-btn btn-primary" title="Traduire">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </form>
+      <div id="voiceStatus" class="status"></div>
+    </div>
+  </main>
 
   <script>
     const formEl = document.getElementById('translateForm');
@@ -117,10 +474,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     const autoReadEl = document.getElementById('autoRead');
     const dictateBtnEl = document.getElementById('dictateBtn');
     const voiceStatusEl = document.getElementById('voiceStatus');
-    const darijaResultEl = document.getElementById('darijaResult');
-    const speakBtnEl = document.getElementById('speakBtn');
-    const stopBtnEl = document.getElementById('stopBtn');
-    const copyBtnEl = document.getElementById('copyBtn');
+    const contentAreaEl = document.getElementById('contentArea');
+
+    if (contentAreaEl) {
+      contentAreaEl.scrollTop = contentAreaEl.scrollHeight;
+    }
 
     function getArabicOrFallbackVoice(voices) {
       return (
@@ -151,39 +509,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       window.speechSynthesis.speak(utterance);
     }
 
-    if (speakBtnEl && darijaResultEl) {
-      speakBtnEl.addEventListener('click', () => speakDarija(darijaResultEl.textContent));
-    }
+    document.querySelectorAll('.speak-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.target);
+        if (target) speakDarija(target.textContent);
+      });
+    });
 
-    if (stopBtnEl) {
-      stopBtnEl.addEventListener('click', () => {
+    document.querySelectorAll('.stop-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       });
-    }
+    });
 
-    if (copyBtnEl && darijaResultEl) {
-      copyBtnEl.addEventListener('click', async () => {
-        await navigator.clipboard.writeText(darijaResultEl.textContent.trim());
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const target = document.getElementById(btn.dataset.target);
+        if (!target) return;
+        await navigator.clipboard.writeText(target.textContent.trim());
         voiceStatusEl.textContent = 'Traduction copiée.';
       });
-    }
+    });
 
-    // Lecture automatique si la soumission provient de la dictée vocale (Voice-to-Voice)
     const shouldAutoRead = <?= $autoRead && $result !== null ? 'true' : 'false' ?>;
-    if (shouldAutoRead && darijaResultEl) {
+    const lastIndex = <?= count($history) - 1 ?>;
+    if (shouldAutoRead && lastIndex >= 0) {
       window.addEventListener('load', () => {
-        setTimeout(() => speakDarija(darijaResultEl.textContent), 250);
+        const lastEl = document.getElementById('darijaResult-' + lastIndex);
+        if (lastEl) {
+          setTimeout(() => speakDarija(lastEl.textContent), 250);
+        }
       });
     }
 
-    // Reconnaissance vocale (Speech-to-Text -> traduction -> lecture audio)
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isListening = false;
 
     if (!SpeechRecognition) {
       dictateBtnEl.disabled = true;
-      dictateBtnEl.textContent = 'Micro non supporté';
+      dictateBtnEl.title = 'Micro non supporté';
     } else {
       dictateBtnEl.addEventListener('click', () => {
         if (isListening && recognition) {
@@ -198,7 +563,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         isListening = true;
         dictateBtnEl.classList.add('recording');
-        dictateBtnEl.textContent = 'Arrêter l\'écoute';
+        dictateBtnEl.title = 'Arrêter l\'écoute';
         voiceStatusEl.textContent = 'Parlez maintenant...';
 
         recognition.onresult = (event) => {
@@ -222,7 +587,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         recognition.onend = () => {
           isListening = false;
           dictateBtnEl.classList.remove('recording');
-          dictateBtnEl.textContent = 'Dicter (Voice-to-Voice)';
+          dictateBtnEl.title = 'Dicter (Voice-to-Voice)';
         };
 
         recognition.start();

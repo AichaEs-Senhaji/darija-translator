@@ -1,57 +1,167 @@
 import html
+from string import Template
 import urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
 
 from client import translate
 
-FORM_HTML = """<!DOCTYPE html>
+PAGE_TEMPLATE = Template("""<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Traducteur Darija - Python</title>
   <style>
-    * {{ box-sizing: border-box; }}
-    body {{ font-family: system-ui, -apple-system, sans-serif; max-width: 620px; margin: 40px auto; padding: 0 16px; background: #f8fafc; color: #0f172a; }}
-    h1 {{ font-size: 1.4rem; margin-bottom: 16px; }}
-    label {{ display: block; font-size: 0.9rem; font-weight: 600; margin-top: 12px; }}
-    textarea, select, button {{ width: 100%; margin-top: 6px; padding: 10px 12px; font-size: 0.95rem; border-radius: 8px; border: 1px solid #cbd5e1; }}
-    textarea, select {{ background: #ffffff; }}
-    .btn-row {{ display: flex; gap: 10px; margin-top: 12px; }}
-    button {{ cursor: pointer; border: none; font-weight: 600; }}
-    .btn-primary {{ background: #0f766e; color: #ffffff; flex: 1; }}
-    .btn-primary:hover {{ background: #115e59; }}
-    .btn-secondary {{ background: #e2e8f0; color: #0f172a; flex: 1; }}
-    .btn-secondary:hover {{ background: #cbd5e1; }}
-    .btn-secondary.recording {{ background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }}
-    .btn-small {{ width: auto; padding: 6px 12px; font-size: 0.85rem; margin-top: 0; }}
-    .box {{ margin-top: 20px; padding: 16px; border-radius: 10px; background: #ffffff; border: 1px solid #e2e8f0; }}
-    .box-header {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; }}
-    .audio-controls {{ display: flex; gap: 6px; }}
-    .error {{ background: #fef2f2; color: #b91c1c; border-color: #fecaca; }}
-    .darija {{ font-size: 1.45rem; font-weight: 600; margin-top: 12px; line-height: 1.6; }}
-    .status {{ font-size: 0.85rem; color: #475569; margin-top: 8px; min-height: 20px; }}
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 780px;
+      margin: 48px auto;
+      padding: 0 20px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      color: #0f172a;
+    }
+    label {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-top: 14px;
+      color: #1e293b;
+    }
+    textarea, select {
+      width: 100%;
+      margin-top: 8px;
+      padding: 12px 14px;
+      font-size: 0.98rem;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 96px;
+    }
+    textarea:focus, select:focus {
+      outline: none;
+      border-color: #0f766e;
+    }
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: background-color 0.15s ease;
+    }
+    .btn-primary {
+      background: #0f766e;
+      color: #ffffff;
+      padding: 12px 18px;
+      flex: 1;
+    }
+    .btn-primary:hover {
+      background: #115e59;
+    }
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 12px 18px;
+      flex: 1;
+    }
+    .btn-secondary:hover {
+      background: #cbd5e1;
+    }
+    .btn-secondary.recording {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+    }
+    .btn-small {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 7px 14px;
+      font-size: 0.85rem;
+      border-radius: 8px;
+    }
+    .btn-small:hover {
+      background: #cbd5e1;
+    }
+    .box {
+      margin-top: 24px;
+      padding: 20px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+    }
+    .box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .audio-controls {
+      display: flex;
+      gap: 8px;
+    }
+    .error {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+    .darija {
+      font-size: 1.65rem;
+      font-weight: 600;
+      margin-top: 16px;
+      line-height: 1.6;
+      color: #0f172a;
+      text-align: right;
+    }
+    .status {
+      font-size: 0.86rem;
+      color: #475569;
+      margin-top: 10px;
+      min-height: 20px;
+    }
   </style>
 </head>
 <body>
   <h1>Traducteur vers la Darija (Python)</h1>
+
   <form id="translateForm" method="POST">
     <input type="hidden" id="autoRead" name="autoRead" value="0" />
+
     <label for="sourceLang">Langue source :</label>
     <select id="sourceLang" name="sourceLang">
-      <option value="English" {sel_en}>English</option>
-      <option value="French" {sel_fr}>French</option>
+      <option value="English" $sel_en>English</option>
+      <option value="French" $sel_fr>French</option>
     </select>
+
     <label for="text">Texte à traduire :</label>
-    <textarea id="text" name="text" rows="3" required>{text_val}</textarea>
+    <textarea id="text" name="text" rows="3" required>$text_val</textarea>
+
     <div class="btn-row">
       <button type="button" id="dictateBtn" class="btn-secondary">Dicter (Voice-to-Voice)</button>
-      <button type="submit" class="btn-primary">Traduire</button>
+      <button type="submit" id="submitBtn" class="btn-primary">Traduire</button>
     </div>
     <div id="voiceStatus" class="status"></div>
   </form>
-  {result_block}
+
+  $result_block
 
   <script>
     const formEl = document.getElementById("translateForm");
@@ -65,7 +175,7 @@ FORM_HTML = """<!DOCTYPE html>
     const stopBtnEl = document.getElementById("stopBtn");
     const copyBtnEl = document.getElementById("copyBtn");
 
-    function pickVoice(voices) {{
+    function pickVoice(voices) {
       return (
         voices.find((v) => v.lang && v.lang.toLowerCase() === "ar-ma") ||
         voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("ar")) ||
@@ -73,9 +183,9 @@ FORM_HTML = """<!DOCTYPE html>
         voices[0] ||
         null
       );
-    }}
+    }
 
-    function speakDarija(text) {{
+    function speakDarija(text) {
       const clean = (text || "").trim();
       if (!clean || !("speechSynthesis" in window)) return;
 
@@ -84,53 +194,53 @@ FORM_HTML = """<!DOCTYPE html>
       const voices = window.speechSynthesis.getVoices();
       const voice = pickVoice(voices);
 
-      if (voice) {{
+      if (voice) {
         utterance.voice = voice;
         utterance.lang = voice.lang || "ar-MA";
-      }} else {{
+      } else {
         utterance.lang = "ar-MA";
-      }}
+      }
       utterance.rate = 0.95;
       window.speechSynthesis.speak(utterance);
-    }}
+    }
 
-    if (speakBtnEl && darijaResultEl) {{
+    if (speakBtnEl && darijaResultEl) {
       speakBtnEl.addEventListener("click", () => speakDarija(darijaResultEl.textContent));
-    }}
+    }
 
-    if (stopBtnEl) {{
-      stopBtnEl.addEventListener("click", () => {{
+    if (stopBtnEl) {
+      stopBtnEl.addEventListener("click", () => {
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      }});
-    }}
+      });
+    }
 
-    if (copyBtnEl && darijaResultEl) {{
-      copyBtnEl.addEventListener("click", async () => {{
+    if (copyBtnEl && darijaResultEl) {
+      copyBtnEl.addEventListener("click", async () => {
         await navigator.clipboard.writeText(darijaResultEl.textContent.trim());
         voiceStatusEl.textContent = "Traduction copiée.";
-      }});
-    }}
+      });
+    }
 
-    const shouldAutoRead = {auto_read_js};
-    if (shouldAutoRead && darijaResultEl) {{
-      window.addEventListener("load", () => {{
+    const shouldAutoRead = $auto_read_js;
+    if (shouldAutoRead && darijaResultEl) {
+      window.addEventListener("load", () => {
         setTimeout(() => speakDarija(darijaResultEl.textContent), 250);
-      }});
-    }}
+      });
+    }
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isListening = false;
 
-    if (!SpeechRecognition) {{
+    if (!SpeechRecognition) {
       dictateBtnEl.disabled = true;
       dictateBtnEl.textContent = "Micro non supporté";
-    }} else {{
-      dictateBtnEl.addEventListener("click", () => {{
-        if (isListening && recognition) {{
+    } else {
+      dictateBtnEl.addEventListener("click", () => {
+        if (isListening && recognition) {
           recognition.stop();
           return;
-        }}
+        }
 
         recognition = new SpeechRecognition();
         recognition.lang = sourceLangEl.value === "French" ? "fr-FR" : "en-US";
@@ -142,49 +252,51 @@ FORM_HTML = """<!DOCTYPE html>
         dictateBtnEl.textContent = "Arrêter l'écoute";
         voiceStatusEl.textContent = "Parlez maintenant...";
 
-        recognition.onresult = (event) => {{
+        recognition.onresult = (event) => {
           const transcript = (event.results?.[0]?.[0]?.transcript || "").trim();
-          if (transcript) {{
+          if (transcript) {
             textEl.value = transcript;
             autoReadEl.value = "1";
             voiceStatusEl.textContent = "Traduction en cours...";
             formEl.submit();
-          }}
-        }};
+          }
+        };
 
-        recognition.onerror = (event) => {{
-          if (event.error !== "no-speech" && event.error !== "aborted") {{
+        recognition.onerror = (event) => {
+          if (event.error === "not-allowed") {
+            voiceStatusEl.textContent = "Accès micro refusé : autorisez le microphone pour 127.0.0.1:8001.";
+          } else if (event.error !== "no-speech" && event.error !== "aborted") {
             voiceStatusEl.textContent = "Erreur micro : " + event.error;
-          }} else {{
+          } else {
             voiceStatusEl.textContent = "";
-          }}
-        }};
+          }
+        };
 
-        recognition.onend = () => {{
+        recognition.onend = () => {
           isListening = false;
           dictateBtnEl.classList.remove("recording");
           dictateBtnEl.textContent = "Dicter (Voice-to-Voice)";
-        }};
+        };
 
         recognition.start();
-      }});
-    }}
+      });
+    }
   </script>
 </body>
 </html>
-"""
+""")
 
 
 class Handler(BaseHTTPRequestHandler):
     def _render(
         self,
-        text="Where is the market?",
+        text="Where is the supermarket?",
         source_lang="English",
         result_block="",
         auto_read=False,
         status=200,
     ):
-        page = FORM_HTML.format(
+        page = PAGE_TEMPLATE.safe_substitute(
             sel_en="selected" if source_lang == "English" else "",
             sel_fr="selected" if source_lang == "French" else "",
             text_val=html.escape(text),
@@ -215,9 +327,9 @@ class Handler(BaseHTTPRequestHandler):
                 '<div class="box-header">'
                 "<strong>Résultat en Darija :</strong>"
                 '<div class="audio-controls">'
-                '<button type="button" id="speakBtn" class="btn-secondary btn-small">Écouter</button>'
-                '<button type="button" id="stopBtn" class="btn-secondary btn-small">Stop</button>'
-                '<button type="button" id="copyBtn" class="btn-secondary btn-small">Copier</button>'
+                '<button type="button" id="speakBtn" class="btn-small">Écouter</button>'
+                '<button type="button" id="stopBtn" class="btn-small">Stop</button>'
+                '<button type="button" id="copyBtn" class="btn-small">Copier</button>'
                 "</div>"
                 "</div>"
                 f'<div id="darijaResult" class="darija" dir="auto">{translated}</div></div>'
